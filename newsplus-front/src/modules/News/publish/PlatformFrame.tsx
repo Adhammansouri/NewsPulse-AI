@@ -81,7 +81,7 @@ export function InstagramFrame({ view, headline, dir, ref }: Omit<FrameProps, "p
       </div>
       <div className="pf__body" style={{ fontSize: "14.5px" }}>
         <p dir={dir}>
-          <b>{view.handle}</b> {visible}
+          <b>{view.handle}</b> <Lines text={visible} />
           {more && (
             <>
               … <span style={{ color: "var(--ink-3)" }}>{PUBLISH_COPY.more}</span>
