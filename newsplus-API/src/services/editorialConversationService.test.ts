@@ -24,3 +24,41 @@ test("a delayed revision cannot overwrite a newer edit or restored version", asy
     assert.equal(workspace.getConversation(initial.id).versionCount, 2);
   } finally { workspace.close(); }
 });
+
+test("a social report keeps its axes through a revision, in the same structured fields", async () => {
+  const workspace = new EditorialWorkspaceStore(":memory:");
+  const copy = { title: "الخطاف", dek: "الخيط", summary: "الفقرة الأولى\n\nمحور\nفقرة المحور", bullets: ["#وسم"], sources: [], language: "ar" as const, format: "social" as const };
+  const initial = workspace.createConversation({ title: copy.title, format: "social", language: "ar", sourcePacket: "Article text pasted by the editor:\n\nنص", copy, createdBy: "editor-1" });
+  let schemaName = "";
+  let instructions = "";
+  const ai = { async completeJson(options: Parameters<OpenAIClient["completeJson"]>[0]) {
+    schemaName = options.schemaName;
+    instructions = options.instructions;
+    return options.parse({
+      thread: "الخيط",
+      hook: "خطاف أقوى",
+      lead: "مقدمة أقصر.",
+      axes: [{ heading: "التفاصيل الجديدة", body: "فقرة أولى." }, { heading: "", body: "فقرة بلا عنوان." }],
+      closing: "الخطوة التالية.",
+      hashtags: ["#وسم", "#وسم_ثان", "#ثالث"],
+      altHooks: ["بديل أول", "بديل ثان"],
+      sources: [{ name: "مصدر", url: "" }],
+      language: "ar",
+      note: "قصّرته",
+      memoryPropose: false,
+      memoryInstruction: "",
+      memoryRationale: "",
+    });
+  } } as unknown as OpenAIClient;
+  const service = new EditorialConversationService({ openai: ai, workspace });
+  try {
+    const revised = await service.revise(initial.id, "اختصره", "editor-1");
+    assert.equal(schemaName, "social_revision");
+    assert.match(instructions, /Revising a social report/);
+    assert.equal(revised.copy.title, "خطاف أقوى");
+    assert.equal(revised.copy.summary, "مقدمة أقصر.\n\nالتفاصيل الجديدة\nفقرة أولى.\n\nفقرة بلا عنوان.\n\nالخطوة التالية.");
+    assert.deepEqual(revised.copy.bullets, ["#وسم", "#وسم_ثان", "#ثالث", "بديل أول", "بديل ثان"]);
+    assert.deepEqual(revised.copy.sources, []);
+    assert.equal(revised.copy.format, "social");
+  } finally { workspace.close(); }
+});

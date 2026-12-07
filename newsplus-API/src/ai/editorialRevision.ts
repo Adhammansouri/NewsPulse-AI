@@ -1,13 +1,14 @@
 import type { EditorialMemoryRule, NewsSummarizeData } from "@newsplus/shared";
 import { NEWS_SUMMARY_INSTRUCTIONS, storyFormatAssignment, type NewsStoryFormat } from "./prompts/news.js";
 import { SOCIAL_VIDEO_REVISION_EXAMPLES } from "./prompts/socialVideo.js";
+import { SOCIAL_REPORT_INSTRUCTIONS, SOCIAL_REVISION_NOTES, socialReportBand } from "./prompts/socialReport.js";
+import { countWords } from "./editorInput.js";
 
 const SOURCE_OPEN = "<<<SOURCE";
 const SOURCE_CLOSE = "SOURCE>>>";
 
-export const REVISION_INSTRUCTIONS = `${NEWS_SUMMARY_INSTRUCTIONS}
-
-# Revision
+/** The revision desk's rules, shared by the news formats and the social report. */
+const REVISION_RULES = `# Revision
 You are revising an existing file for a slot editor. Return a FULL new file, never a diff, never a fragment.
 The editor's instruction is a desk note for THIS turn. Follow it.
 
@@ -35,6 +36,10 @@ Do not propose memory when the request is:
 - a restore / format switch
 If you propose, write it as a standing rule an editor could apply to tomorrow's film. Short. Imperative. No proper names from this story.
 If you should not propose, leave memoryPropose false and the memory fields empty.`;
+
+export const REVISION_INSTRUCTIONS = `${NEWS_SUMMARY_INSTRUCTIONS}
+
+${REVISION_RULES}`;
 
 export function formatApprovedMemoryBlock(rules: Pick<EditorialMemoryRule, "instruction">[]) {
   const lines = rules.map((rule) => rule.instruction.trim()).filter(Boolean);
@@ -109,16 +114,29 @@ export function buildGenerationMemoryPrefix(rules: Pick<EditorialMemoryRule, "in
   return block ? `${block}\n\n` : "";
 }
 
-export function formatSpecFor(format: string, language: "ar" | "en") {
+/**
+ * The social report's band for a stored source packet. A packet with the article in it sizes the report; a short
+ * one (a topic or a link the model searched) does not, so the standard band applies.
+ */
+export function socialBandForPacket(sourcePacket: string) {
+  const words = countWords(sourcePacket);
+  return socialReportBand(words >= 150 ? words : null);
+}
+
+export function formatSpecFor(format: string, language: "ar" | "en", sourcePacket = "") {
   if (format === "briefing") {
     return `Output language: ${language}. File as a briefing. Keep numbered plain paragraphs.`;
   }
-  return storyFormatAssignment(format as NewsStoryFormat, language);
+  const socialBand = format === "social" ? socialBandForPacket(sourcePacket) : undefined;
+  return storyFormatAssignment(format as NewsStoryFormat, language, socialBand);
 }
 
-export function revisionInstructionsFor(format: string, language: "ar" | "en") {
+export function revisionInstructionsFor(format: string, language: "ar" | "en", sourcePacket = "") {
+  if (format === "social") {
+    return `${SOCIAL_REPORT_INSTRUCTIONS}\n\n${REVISION_RULES}\n\n${SOCIAL_REVISION_NOTES}\n\n${formatSpecFor(format, language, sourcePacket)}`;
+  }
   const extra = format === "video" ? `\n\n${SOCIAL_VIDEO_REVISION_EXAMPLES}` : "";
-  return `${REVISION_INSTRUCTIONS}\n\n${formatSpecFor(format, language)}${extra}`;
+  return `${REVISION_INSTRUCTIONS}\n\n${formatSpecFor(format, language, sourcePacket)}${extra}`;
 }
 
 export const SOURCE_PACKET_MARKERS = { SOURCE_OPEN, SOURCE_CLOSE } as const;

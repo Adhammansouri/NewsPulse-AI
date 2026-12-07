@@ -4,6 +4,7 @@ import { GENERATE_INSTRUCTIONS } from "../ai/prompts/generate.js";
 import { generateJsonSchema, generateOutputSchema } from "../ai/outputSchemas.js";
 import { scrubDeskProse } from "../ai/sanitize.js";
 import type { OpenAIClient } from "../ai/openaiClient.js";
+import { classifyEditorInput, cleanPastedArticle } from "../ai/editorInput.js";
 import { fetchPublicText, looksLikeHttpUrl } from "./urlFetcher.js";
 import type { GenerateBody } from "../schemas/generate.schema.js";
 
@@ -41,7 +42,11 @@ export class GenerateService {
     const prompt = body.prompt.trim();
     const length = body.length ?? "standard";
     const tone = body.tone ?? "desk";
-    const { url, assignment } = extractSource(prompt);
+    const extracted = extractSource(prompt);
+    const { url } = extracted;
+    // No leading URL: a pasted article is the source itself, not "assignment notes".
+    const pasted = !url && classifyEditorInput(prompt).kind === "article";
+    const assignment = pasted ? "" : extracted.assignment;
     const band = WORD_BAND[body.style][length];
     let pageUrl = url;
     let pageText = "";
@@ -50,6 +55,8 @@ export class GenerateService {
       const page = await fetchPublicText(url);
       pageUrl = page.url || url;
       pageText = page.text;
+    } else if (pasted) {
+      pageText = cleanPastedArticle(prompt);
     }
 
     const hasPage = pageText.length > 0;
@@ -64,11 +71,15 @@ export class GenerateService {
       ? `\n\nAssignment notes:\n${assignment}`
       : url
         ? "\n\nAssignment: file from the source URL."
-        : "";
+        : pasted
+          ? "\n\nAssignment: file from the pasted source text."
+          : "";
 
     let sourceBlock = "";
     if (hasPage) {
-      sourceBlock = `\n\nSource URL: ${pageUrl}\nThe page text below is the spine of the file.${
+      const origin = pasted ? "Source text (pasted by the editor)" : `Source URL: ${pageUrl}`;
+      const spine = pasted ? "The pasted text below" : "The page text below";
+      sourceBlock = `\n\n${origin}\n${spine} is the spine of the file.${
         body.style === "brief" ? "" : " Use web_search only to add attributed context on THIS story."
       }\nSource text:\n${pageText}`;
     } else if (url) {

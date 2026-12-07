@@ -29,6 +29,8 @@ type CompleteJsonOptions<T> = {
   parse: (value: unknown) => T;
   webSearch?: boolean;
   userId?: string;
+  /** Overrides the client's 90 s default for calls that reason longer (high effort). */
+  timeoutMs?: number;
 };
 
 function isOpenAIQuota(error: { code?: unknown; type?: unknown; message?: unknown }) {
@@ -117,24 +119,27 @@ export class OpenAIClient {
     const client = this.requireConfigured();
 
     try {
-      const response = await client.responses.create({
-        model: options.model,
-        instructions: options.instructions,
-        input: options.input,
-        store: false,
-        reasoning: { effort: options.effort },
-        text: {
-          verbosity: options.verbosity ?? "medium",
-          format: {
-            type: "json_schema",
-            name: options.schemaName,
-            strict: true,
-            schema: options.schema,
+      const response = await client.responses.create(
+        {
+          model: options.model,
+          instructions: options.instructions,
+          input: options.input,
+          store: false,
+          reasoning: { effort: options.effort },
+          text: {
+            verbosity: options.verbosity ?? "medium",
+            format: {
+              type: "json_schema",
+              name: options.schemaName,
+              strict: true,
+              schema: options.schema,
+            },
           },
+          tools: options.webSearch ? [{ type: "web_search" }] : undefined,
+          safety_identifier: safetyIdentifier(options.userId),
         },
-        tools: options.webSearch ? [{ type: "web_search" }] : undefined,
-        safety_identifier: safetyIdentifier(options.userId),
-      });
+        options.timeoutMs ? { timeout: options.timeoutMs } : undefined,
+      );
 
       const text = extractOutputText(response);
       if (!text) throw new OpenAIUpstreamError();
