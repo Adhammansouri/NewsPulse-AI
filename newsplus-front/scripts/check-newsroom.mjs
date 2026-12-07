@@ -72,7 +72,7 @@ try {
     assert.ok(html.indexOf("<footer") > html.lastIndexOf("</article>"));
     assert.ok(footer.includes("الأرشيف"));
     assert.ok(footer.includes('اكتب المنشور<span class="kbd">Ctrl ↵</span>'));
-    assert.ok(footer.includes("٤٠–٧٠ كلمة + وسوم · من مصدر واحد · بأسلوب فريقك"));
+    assert.ok(footer.includes("تقرير بمحاور + وسوم · من مصدر واحد · بأسلوب فريقك"));
     assert.match(html, /class="tile" type="button" aria-pressed="true"><span class="tile__shape"[^]*?منشور سوشيال/);
     assert.equal(html.match(/class="tile[^"]*" type="button" aria-pressed="true"/g)?.length, 1, "one format tile is pressed");
     assert.doesNotMatch(html, /ذاكرة الفريق/, "the memory chip is hidden with no approved rule");

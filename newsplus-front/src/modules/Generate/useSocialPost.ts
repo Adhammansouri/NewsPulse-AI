@@ -10,8 +10,8 @@ import { useAiCooldown } from "@/hooks/useAiCooldown";
 import { isSystemHandledError, toolErrorMessage } from "@/services/toolErrors";
 import { useToast } from "@/ui/Toast";
 
-/** The summarize API accepts up to 8,000 characters of `input`. */
-const SUMMARIZE_INPUT_MAX = 8_000;
+/** The summarize API accepts up to 20,000 characters of `input` (whole pasted articles). */
+const SUMMARIZE_INPUT_MAX = 20_000;
 
 export function useSocialPost() {
   const navigate = useNavigate();

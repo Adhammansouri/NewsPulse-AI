@@ -236,7 +236,7 @@ try {
   });
 
   await test("generation blocks assignments outside the API limits and accepts URL plus notes", () => {
-    for (const [prompt, blocked] of [["ab", true], ["x".repeat(12_001), true], ["https://example.com/report\n\nWrite a short report.", false]]) {
+    for (const [prompt, blocked] of [["ab", true], ["x".repeat(20_001), true], ["https://example.com/report\n\nWrite a short report.", false]]) {
       const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
       try {
         const html = renderToStaticMarkup(h(QueryClientProvider, { client }, h(ToastProvider, null, h(MemoryRouter, { initialEntries: [{ pathname: "/generate", state: { prompt } }] }, h(GeneratePage)))));

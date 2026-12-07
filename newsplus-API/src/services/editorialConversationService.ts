@@ -12,6 +12,12 @@ import {
 import { carouselRevisionJsonSchema, carouselRevisionOutputSchema, newsRevisionJsonSchema, newsRevisionOutputSchema } from "../ai/outputSchemas.js";
 import { scrubDeskProse } from "../ai/sanitize.js";
 import { arcLabel, carouselRevisionInstructions, mergeCarouselSlides } from "../ai/prompts/carousel.js";
+import {
+  composeSocialReport,
+  socialRevisionJsonSchema,
+  socialRevisionOutputSchema,
+  usableSources,
+} from "../ai/prompts/socialReport.js";
 import type { OpenAIClient } from "../ai/openaiClient.js";
 import type {
   EditorialConversationDetail,
@@ -88,26 +94,56 @@ export class EditorialConversationService {
       return this.reviseCarousel(conversation, note, userId, memoryRules);
     }
 
-    const parsed = await this.deps.openai.completeJson({
-      model: env.openaiModelSummarize,
-      effort: "medium",
-      verbosity: conversation.format === "video" || conversation.format === "context" ? "medium" : "low",
-      instructions: revisionInstructionsFor(conversation.format, conversation.language),
-      input: buildRevisionInput({
-        formatSpec: formatSpecFor(conversation.format, conversation.language),
-        memoryBlock: buildGenerationMemoryPrefix(memoryRules).trim(),
-        sourcePacket: conversation.sourcePacket,
-        currentCopy: conversation.copy,
-        // Workflow lines («نقلتها سارة لمراجعة», S15) are not desk notes for the model.
-        messages: conversation.messages.filter((message) => message.role !== "system"),
-        instruction: note,
-      }),
-      schemaName: "news_revision",
-      schema: newsRevisionJsonSchema,
-      parse: (value) => newsRevisionOutputSchema.parse(value),
-      webSearch: false,
-      userId,
+    const social = conversation.format === "social";
+    const revisionInput = buildRevisionInput({
+      formatSpec: formatSpecFor(conversation.format, conversation.language, conversation.sourcePacket),
+      memoryBlock: buildGenerationMemoryPrefix(memoryRules).trim(),
+      sourcePacket: conversation.sourcePacket,
+      currentCopy: conversation.copy,
+      // Workflow lines («نقلتها سارة لمراجعة», S15) are not desk notes for the model.
+      messages: conversation.messages.filter((message) => message.role !== "system"),
+      instruction: note,
     });
+    const instructions = revisionInstructionsFor(conversation.format, conversation.language, conversation.sourcePacket);
+
+    // The social report keeps its axes through every revision: same structured fields as when it was written.
+    const parsed = social
+      ? await this.deps.openai.completeJson({
+          model: env.openaiModelSummarize,
+          effort: "medium",
+          verbosity: "high",
+          instructions,
+          input: revisionInput,
+          schemaName: "social_revision",
+          schema: socialRevisionJsonSchema,
+          parse: (value) => {
+            const report = socialRevisionOutputSchema.parse(value);
+            const sources = usableSources(report.sources);
+            return {
+              ...composeSocialReport(report),
+              sources: sources.length > 0 ? sources : conversation.copy.sources,
+              language: report.language,
+              note: report.note,
+              memoryPropose: report.memoryPropose,
+              memoryInstruction: report.memoryInstruction,
+              memoryRationale: report.memoryRationale,
+            };
+          },
+          webSearch: false,
+          userId,
+        })
+      : await this.deps.openai.completeJson({
+          model: env.openaiModelSummarize,
+          effort: "medium",
+          verbosity: conversation.format === "video" || conversation.format === "context" ? "medium" : "low",
+          instructions,
+          input: revisionInput,
+          schemaName: "news_revision",
+          schema: newsRevisionJsonSchema,
+          parse: (value) => newsRevisionOutputSchema.parse(value),
+          webSearch: false,
+          userId,
+        });
 
     const copy = storedCopy(
       {

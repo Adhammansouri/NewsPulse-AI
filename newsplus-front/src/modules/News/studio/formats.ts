@@ -8,7 +8,7 @@ import { countPhrase, type CountForms } from "@/utils/arabic";
 export type FormatCopy = { name: string; hint: string; action: string };
 
 const F: Record<NewsSummaryFormat, FormatCopy> = {
-  social: { name: "منشور سوشيال", hint: "٤٠–٧٠ كلمة + وسوم", action: "اكتب المنشور" },
+  social: { name: "منشور سوشيال", hint: "تقرير بمحاور + وسوم", action: "اكتب المنشور" },
   video: { name: "سكريبت فيديو", hint: "هوك + نص + لقطات", action: "اكتب السكريبت" },
   carousel: { name: "كاروسيل بصور AI", hint: "{slides} + كابشن", action: "اكتب وارسم الشرائح" },
   desk: { name: "خبر مكتبي", hint: "٩٠–١٤٠ كلمة", action: "اكتب الخبر" },
@@ -41,7 +41,7 @@ export function isStoryFormat(value: unknown): value is NewsStoryFormat {
 
 /** Tile copy: Main (desktop) and MobStory (mobile) name the formats alike but hint them differently. */
 export const TILE_COPY: Record<NewsStoryFormat, { name: string; hint: string; mobHint: string }> = {
-  social: { name: "منشور سوشيال", hint: "٤٠–٧٠ كلمة · وسوم · خطافان بديلان", mobHint: "٤٠–٧٠ كلمة + وسوم" },
+  social: { name: "منشور سوشيال", hint: "تقرير بمحاور · وسوم · خطافان بديلان", mobHint: "تقرير بمحاور + وسوم" },
   video: { name: "سكريبت فيديو", hint: "هوك ٣ ثوانٍ · نص · لقطات", mobHint: "هوك ٣ ثوانٍ + لقطات" },
   carousel: { name: "كاروسيل بصور AI", hint: "٣–٦ شرائح · الصور تُرسم تلقائياً", mobHint: "الصور تُرسم تلقائياً" },
   desk: { name: "خبر مكتبي", hint: "٩٠–١٤٠ كلمة", mobHint: "٩٠–١٤٠ كلمة" },

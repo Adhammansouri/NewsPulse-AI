@@ -11,7 +11,7 @@ import { countPhrase, toArabicDigits, type CountForms } from "@/utils/arabic";
 /* ---------- Assignment limits (the API's generate schema) ---------- */
 
 export const ASSIGNMENT_MIN = 3;
-export const ASSIGNMENT_MAX = 12_000;
+export const ASSIGNMENT_MAX = 20_000;
 export const ANGLE_MAX = 240;
 
 export const WORD_BAND: Record<GenerateStyle, Record<GenerateLength, string>> = {
@@ -92,12 +92,12 @@ export function wordRange(style: GenerateStyle, length: GenerateLength): string 
   return wordBand(style, length).replace(" كلمة", "");
 }
 
-/** 12000 → «١٢٬٠٠٠» (Arabic-Indic digits, Arabic thousands separator). */
+/** 20000 → «٢٠٬٠٠٠» (Arabic-Indic digits, Arabic thousands separator). */
 export function groupedArabic(n: number): string {
   return toArabicDigits(String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "٬"));
 }
 
-/** «التعيين حتى ١٢٬٠٠٠ حرف · الزاوية حتى ٢٤٠ حرف». */
+/** «التعيين حتى ٢٠٬٠٠٠ حرف · الزاوية حتى ٢٤٠ حرف». */
 export const LIMITS_LINE = `التعيين حتى ${groupedArabic(ASSIGNMENT_MAX)} حرف · الزاوية حتى ${groupedArabic(ANGLE_MAX)} حرف`;
 
 /** «اقتصادي» → «اقتصادية» (it qualifies «زاوية»); a free-text angle is kept as written. */

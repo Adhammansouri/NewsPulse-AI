@@ -111,7 +111,7 @@ export const STORY_FORMATS: {
   { id: "bulletin", label: "نشرة", hint: "فقرة واحدة للشريط", ready: "نشرة جاهزة" },
   { id: "facts", label: "حقائق", hint: "أرقام وأسماء للإسناد", ready: "ملف حقائق" },
   { id: "context", label: "سياق", hint: "لماذا يهم الآن", ready: "سياق الخبر" },
-  { id: "social", label: "سوشيال", hint: "ملخص سوشيال ميديا · 40–70 كلمة", ready: "منشور سوشيال" },
+  { id: "social", label: "سوشيال", hint: "تقرير سوشيال بمحاور · وسوم وخطافات بديلة", ready: "منشور سوشيال" },
   { id: "video", label: "فيديو", hint: "سكريبت فيديو اجتماعي · هوك وحبكة", ready: "سكريبت فيديو" },
   { id: "carousel", label: "كاروسيل", hint: "نصوص الشرائح · تتحط على الصورة", ready: "نصوص الكاروسيل" },
 ];

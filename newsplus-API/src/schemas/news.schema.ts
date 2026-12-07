@@ -20,7 +20,8 @@ export const carouselOptionsSchema = z.object({
 
 export const newsSummarizeBodySchema = z
   .object({
-    input: z.string().trim().max(8_000).optional(),
+    // Editors paste the full text of an article here, not just a topic or a URL.
+    input: z.string().trim().max(20_000).optional(),
     itemId: z.string().trim().min(4).max(64).optional(),
     briefing: z.boolean().optional(),
     itemIds: z.array(z.string().trim().min(1).max(64)).max(8).optional(),
