@@ -262,8 +262,7 @@ try {
     assert.equal(archive.ruleMeta(rule("r3", "approved", at(14)), who), "تُطبَّق منذ أسبوعين");
     assert.equal(archive.ruleMeta(rule("r4", "approved", at(31)), { ...who, mobile: true }), "تُطبّق منذ شهر");
     assert.equal(archive.ruleMeta(rule("r5", "disabled", at(40)), who), "موقوفة");
-    assert.equal(archive.ruleMeta({ ...rule("r6", "approved", at(14)), sample: "عنوان النشر:
-…" }, who), "تُطبَّق منذ أسبوعين · مع نص نموذجي");
+    assert.equal(archive.ruleMeta({ ...rule("r6", "approved", at(14)), sample: "عنوان النشر:\n…" }, who), "تُطبَّق منذ أسبوعين · مع نص نموذجي");
     const split = archive.splitMemory([rule("old", "approved", at(9)), rule("p", "pending", at(0)), rule("x", "rejected", at(0)), rule("new", "disabled", at(1))]);
     assert.deepEqual(split.pending.map((r) => r.id), ["p"]);
     assert.deepEqual(split.rules.map((r) => r.id), ["new", "old"]);
@@ -304,12 +303,7 @@ try {
   // S06 draft: a desk (useEditorialDesk's shape) holding a social draft at its second version.
   const at = new Date().toISOString();
   // A post in the house style (2026-12-16): عنوان النشر · الكوفر (dek) · النص in short cards · alternate covers.
-  const copyV1 = { title: "المركزي يثبّت الفائدة", dek: "الفائدة
-مكانك سر!", summary: "للمرة الثالثة
-على التوالي..
-
-الفائدة كما هي!", bullets: ["#اقتصاد", "ثالث تثبيت
-على التوالي!"], sources: [{ name: "المصدر العربي", url: "https://example.com/a" }], language: "ar", format: "social", conversationId: "c1", versionId: "v1", versionNumber: 1 };
+  const copyV1 = { title: "المركزي يثبّت الفائدة", dek: "الفائدة\nمكانك سر!", summary: "للمرة الثالثة\nعلى التوالي..\n\nالفائدة كما هي!", bullets: ["#اقتصاد", "ثالث تثبيت\nعلى التوالي!"], sources: [{ name: "المصدر العربي", url: "https://example.com/a" }], language: "ar", format: "social", conversationId: "c1", versionId: "v1", versionNumber: 1 };
   const copyV2 = { ...copyV1, title: "هل انتهى زمن خفض الفائدة؟", versionId: "v2", versionNumber: 2 };
   const message = (id, role, content, versionId) => ({ id, conversationId: "c1", role, content, versionId, createdAt: at, createdBy: "u1" });
   const draftDesk = (summary, extra = {}) => ({
@@ -369,10 +363,7 @@ try {
 
     // A report in paragraphs written before the house style keeps الخطاف and its alternate hooks, and shows no cover.
     const paragraph = Array.from({ length: 40 }, () => "كلمة").join(" ");
-    const report = { ...copyV1, dek: "خيط القصة للمحرر", summary: `${paragraph}
-
-محور
-${paragraph}`, bullets: ["#اقتصاد", "خطاف بديل"] };
+    const report = { ...copyV1, dek: "خيط القصة للمحرر", summary: `${paragraph}\n\nمحور\n${paragraph}`, bullets: ["#اقتصاد", "خطاف بديل"] };
     const legacy = renderDraft(h(DeskDraft, { desk: draftDesk(report) }));
     assert.match(legacy, /<div class="block__label">الخطاف<button class="block__copy"/);
     assert.ok(legacy.includes("خطافات بديلة · اضغط لاستبدال"));
