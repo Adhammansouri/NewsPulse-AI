@@ -1,5 +1,5 @@
 import type { NewsStoryFormat, NewsSummarizeData, NewsSummaryFormat, NewsTopic } from "@newsplus/shared";
-import { NEWS_TOPICS } from "@newsplus/shared";
+import { NEWS_TOPICS, isSocialPostText } from "@newsplus/shared";
 
 /**
  * The outlets the boards draw, in the boards' colours (Main, MobWire, MobFilters, MobOnboard, NewTimeline: every
@@ -111,7 +111,7 @@ export const STORY_FORMATS: {
   { id: "bulletin", label: "نشرة", hint: "فقرة واحدة للشريط", ready: "نشرة جاهزة" },
   { id: "facts", label: "حقائق", hint: "أرقام وأسماء للإسناد", ready: "ملف حقائق" },
   { id: "context", label: "سياق", hint: "لماذا يهم الآن", ready: "سياق الخبر" },
-  { id: "social", label: "سوشيال", hint: "تقرير سوشيال بمحاور · وسوم وخطافات بديلة", ready: "منشور سوشيال" },
+  { id: "social", label: "سوشيال", hint: "عنوان نشر · كوفر · نص بسطور قصيرة · كوفرات بديلة", ready: "منشور سوشيال" },
   { id: "video", label: "فيديو", hint: "سكريبت فيديو اجتماعي · هوك وحبكة", ready: "سكريبت فيديو" },
   { id: "carousel", label: "كاروسيل", hint: "نصوص الشرائح · تتحط على الصورة", ready: "نصوص الكاروسيل" },
 ];
@@ -136,6 +136,17 @@ export function splitSocialBullets(bullets: string[]) {
 export function formatSummaryClipboard(data: NewsSummarizeData) {
   if (data.format === "social") {
     const { tags } = splitSocialBullets(data.bullets);
+    // A post in the house style is copied as the desk files it («عنوان النشر:» · «الكوفر:» · «النص:»).
+    if (isSocialPostText(data.summary)) {
+      return [
+        `عنوان النشر:\n${data.title}`,
+        data.dek.trim() ? `الكوفر:\n${data.dek.trim()}` : "",
+        `النص:\n${data.summary}`,
+        tags.join(" "),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+    }
     return [data.title, data.summary, tags.join(" ")].filter(Boolean).join("\n\n");
   }
   if (data.format === "carousel") {

@@ -53,6 +53,12 @@ export const DRAFT_COPY = {
   altsDesk: "خطافات بديلة · اضغط لاستبدال",
   altMob: "خطاف بديل · اضغط للاستبدال",
   replaceHook: (alt: string) => `استبدل الخطاف بـ: ${alt}`,
+  // The social post in the house style (2026-12-16): عنوان النشر · الكوفر · النص, with alternate covers. The API swaps
+  // a cover from `replaceCover` at once (COVER_SWAP in newsplus-API socialPost.ts): keep the two strings in step.
+  altCoversDesk: "كوفرات بديلة · اضغط لاستبدال",
+  altCoverMob: "كوفر بديل · اضغط للاستبدال",
+  replaceCover: (alt: string) => `استبدل الكوفر بـ: ${alt}`,
+  copiedCover: "نُسخ الكوفر",
   cover: "الكوفر",
   videoTitle: "عنوان النشر",
   videoHookDesk: "الهوك · ٠–٣ ثوانٍ",
@@ -112,6 +118,7 @@ export const DRAFT_COPY = {
 
 /** Main `qsets` (desktop) — the default set for social and the web formats. */
 const QUICK_DESK: Partial<Record<NewsSummaryFormat, readonly string[]>> = {
+  social: ["قوِّ الكوفر", "اختصر دون إضافات", "انسب الادعاءات لأصحابها"],
   video: ["قوِّ الهوك", "اختصر لـ٣٠ ثانية"],
   carousel: ["قصّر العناوين", "شدّ الشريحة الأولى"],
   briefing: ["اجعله ٣ عناوين", "أضف سطر السياق"],
