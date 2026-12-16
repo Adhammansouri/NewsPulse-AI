@@ -105,6 +105,8 @@ type MemoryRow = {
   source_conversation_id: string | null;
   created_at: string;
   updated_at: string;
+  /** Added 2026-12-16 (`migrateMemorySample`): the newsroom post a style rule was learned from. */
+  sample?: string | null;
 };
 
 function nowIso() {
@@ -163,6 +165,7 @@ function mapMemory(row: MemoryRow): EditorialMemoryRule {
     sourceConversationId: row.source_conversation_id ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    ...(row.sample ? { sample: row.sample } : {}),
   };
 }
 
@@ -288,6 +291,15 @@ export class EditorialWorkspaceStore {
         ON editorial_memory_rules (status, updated_at DESC);
     `);
     this.migrateWorkflowColumns();
+    this.migrateMemorySample();
+  }
+
+  /** Idempotent: the style rules learned from a pasted newsroom post keep that post (2026-12-16). */
+  private migrateMemorySample() {
+    const columns = (this.db.prepare("PRAGMA table_info(editorial_memory_rules)").all() as Array<{ name: string }>).map(
+      (column) => column.name,
+    );
+    if (!columns.includes("sample")) this.db.exec("ALTER TABLE editorial_memory_rules ADD COLUMN sample TEXT");
   }
 
   /** Idempotent: adds the missing S15 columns, back-fills the assignee, and indexes the board query. */
@@ -640,14 +652,15 @@ export class EditorialWorkspaceStore {
     status?: EditorialMemoryStatus;
     createdBy: string;
     sourceConversationId?: string;
+    sample?: string;
   }): EditorialMemoryRule {
     const createdAt = nowIso();
     const id = randomUUID();
     this.db
       .prepare(
         `INSERT INTO editorial_memory_rules (
-          id, instruction, rationale, status, created_by, source_conversation_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          id, instruction, rationale, status, created_by, source_conversation_id, created_at, updated_at, sample
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -658,6 +671,7 @@ export class EditorialWorkspaceStore {
         input.sourceConversationId ?? null,
         createdAt,
         createdAt,
+        input.sample?.trim() || null,
       );
     return this.getMemoryRule(id);
   }
