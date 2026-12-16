@@ -16,7 +16,7 @@ export type {
   PushUnsubscribeRequest,
   PushVapidKeyData,
 } from "./types/push.js";
-export { NEWS_TOPICS } from "./types/news.js";
+export { NEWS_TOPICS, isSocialPostText } from "./types/news.js";
 export { EDITORIAL_PUBLISH_PLATFORMS, EDITORIAL_WORKFLOW_STATUSES } from "./types/workflow.js";
 export type {
   EditorialConversationScope,

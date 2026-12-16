@@ -1,23 +1,31 @@
 import { env } from "../config/index.js";
 import { ValidationError } from "../utils/errors.js";
 import {
+  BODY_UNCHANGED_NOTE,
+  bodyUnchanged,
   buildGenerationMemoryPrefix,
   buildRevisionInput,
   collectStoryAnchors,
+  deskMemoryBlock,
   formatSpecFor,
+  instructionNamesOnlyParts,
   isReusableStyleRule,
+  pastedStyleSample,
   revisionInstructionsFor,
+  usesStyleSamples,
   wrapSourcePacket,
 } from "../ai/editorialRevision.js";
 import { carouselRevisionJsonSchema, carouselRevisionOutputSchema, newsRevisionJsonSchema, newsRevisionOutputSchema } from "../ai/outputSchemas.js";
 import { scrubDeskProse } from "../ai/sanitize.js";
 import { arcLabel, carouselRevisionInstructions, mergeCarouselSlides } from "../ai/prompts/carousel.js";
 import {
-  composeSocialReport,
+  composeSocialPost,
+  socialPostView,
   socialRevisionJsonSchema,
   socialRevisionOutputSchema,
+  swapCover,
   usableSources,
-} from "../ai/prompts/socialReport.js";
+} from "../ai/prompts/socialPost.js";
 import type { OpenAIClient } from "../ai/openaiClient.js";
 import type {
   EditorialConversationDetail,
@@ -28,6 +36,12 @@ import type {
   EditorialReviseData,
 } from "@newsplus/shared";
 import type { EditorialWorkspaceStore, StoredEditorialCopy } from "./editorialWorkspaceStore.js";
+
+/** The thread line of an instant cover swap. */
+const COVER_SWAPPED_NOTE = "بدّلت الكوفر، والقديم بقى في الكوفرات البديلة.";
+/** A pasted sample's rule when the model proposed none (or one the desk would not keep). */
+const SAMPLE_RULE_FALLBACK = "اكتب منشورات السوشيال بأسلوب النموذج المحفوظ: سطور قصيرة، سؤال يفتح كل محور، وخاتمة بسؤال.";
+const SAMPLE_RULE_RATIONALE = "اتعلّمتها من النموذج اللي اتبعت في الطلب. لما تتحفظ، كل منشور سوشيال وسكريبت فيديو هيتكتب بأسلوبه.";
 
 type EditorialConversationServiceDeps = {
   openai: OpenAIClient;
@@ -95,55 +109,85 @@ export class EditorialConversationService {
     }
 
     const social = conversation.format === "social";
+
+    // «استبدل الكوفر بـ: …» from the alternates' tile: the alternate is already written, so the swap is instant and exact.
+    const swapped = social ? swapCover(conversation.copy, note) : null;
+    if (swapped) {
+      const next = this.deps.workspace.addVersion({
+        conversationId,
+        expectedVersionId: conversation.currentVersionId,
+        copy: storedCopy(swapped, "social"),
+        note: COVER_SWAPPED_NOTE,
+        createdBy: userId,
+        userMessage: note,
+      });
+      return { copy: next.copy, conversation: this.deps.workspace.getConversation(conversationId), note: COVER_SWAPPED_NOTE };
+    }
+
+    // A post the editor pasted as «هادا اسلوبنا»: the revision is written in its style, and it is offered to the team.
+    const sample = usesStyleSamples(conversation.format) ? pastedStyleSample(note) : null;
     const revisionInput = buildRevisionInput({
       formatSpec: formatSpecFor(conversation.format, conversation.language, conversation.sourcePacket),
-      memoryBlock: buildGenerationMemoryPrefix(memoryRules).trim(),
+      memoryBlock: deskMemoryBlock(memoryRules, conversation.format),
       sourcePacket: conversation.sourcePacket,
       currentCopy: conversation.copy,
+      currentView: social ? socialPostView(conversation.copy) : undefined,
       // Workflow lines («نقلتها سارة لمراجعة», S15) are not desk notes for the model.
       messages: conversation.messages.filter((message) => message.role !== "system"),
       instruction: note,
+      pastedSample: Boolean(sample),
     });
     const instructions = revisionInstructionsFor(conversation.format, conversation.language, conversation.sourcePacket);
 
-    // The social report keeps its axes through every revision: same structured fields as when it was written.
-    const parsed = social
-      ? await this.deps.openai.completeJson({
-          model: env.openaiModelSummarize,
-          effort: "medium",
-          verbosity: "high",
-          instructions,
-          input: revisionInput,
-          schemaName: "social_revision",
-          schema: socialRevisionJsonSchema,
-          parse: (value) => {
-            const report = socialRevisionOutputSchema.parse(value);
-            const sources = usableSources(report.sources);
-            return {
-              ...composeSocialReport(report),
-              sources: sources.length > 0 ? sources : conversation.copy.sources,
-              language: report.language,
-              note: report.note,
-              memoryPropose: report.memoryPropose,
-              memoryInstruction: report.memoryInstruction,
-              memoryRationale: report.memoryRationale,
-            };
-          },
-          webSearch: false,
-          userId,
-        })
-      : await this.deps.openai.completeJson({
-          model: env.openaiModelSummarize,
-          effort: "medium",
-          verbosity: conversation.format === "video" || conversation.format === "context" ? "medium" : "low",
-          instructions,
-          input: revisionInput,
-          schemaName: "news_revision",
-          schema: newsRevisionJsonSchema,
-          parse: (value) => newsRevisionOutputSchema.parse(value),
-          webSearch: false,
-          userId,
-        });
+    const write = (deskNote: string) => {
+      const input = deskNote ? `${revisionInput}\n\n${deskNote}` : revisionInput;
+      // The social post keeps its parts through every revision: the same structured fields as when it was written.
+      return social
+        ? this.deps.openai.completeJson({
+            model: env.openaiModelSummarize,
+            effort: "medium",
+            verbosity: "high",
+            instructions,
+            input,
+            schemaName: "social_revision",
+            schema: socialRevisionJsonSchema,
+            parse: (value) => {
+              const post = socialRevisionOutputSchema.parse(value);
+              const sources = usableSources(post.sources);
+              return {
+                ...composeSocialPost(post),
+                sources: sources.length > 0 ? sources : conversation.copy.sources,
+                language: post.language,
+                note: post.note,
+                memoryPropose: post.memoryPropose,
+                memoryInstruction: post.memoryInstruction,
+                memoryRationale: post.memoryRationale,
+              };
+            },
+            webSearch: false,
+            userId,
+          })
+        : this.deps.openai.completeJson({
+            model: env.openaiModelSummarize,
+            effort: "medium",
+            verbosity: conversation.format === "video" || conversation.format === "context" ? "medium" : "low",
+            instructions,
+            input,
+            schemaName: "news_revision",
+            schema: newsRevisionJsonSchema,
+            parse: (value) => newsRevisionOutputSchema.parse(value),
+            webSearch: false,
+            userId,
+          });
+    };
+
+    let parsed = await write("");
+    // A note about the text must change the text: before 2026-12-16 a social revision only ever rewrote the hook.
+    const aboutText = Boolean(sample) || !instructionNamesOnlyParts(note);
+    if (usesStyleSamples(conversation.format) && aboutText && bodyUnchanged(conversation.copy.summary, parsed.summary)) {
+      const retry = await write(BODY_UNCHANGED_NOTE).catch(() => null);
+      if (retry && !bodyUnchanged(conversation.copy.summary, retry.summary)) parsed = retry;
+    }
 
     const copy = storedCopy(
       {
@@ -174,14 +218,16 @@ export class EditorialConversationService {
       isReusableStyleRule(candidateInstruction, anchors) &&
       !memoryRules.some((rule) => rule.instruction === candidateInstruction);
 
-    const memoryCandidate = shouldStore
-      ? this.deps.workspace.createMemoryRule({
-          instruction: candidateInstruction,
-          rationale: parsed.memoryRationale.trim() || "قاعدة أسلوب اقترحها المكتب.",
-          createdBy: userId,
-          sourceConversationId: conversationId,
-        })
-      : undefined;
+    const memoryCandidate = sample
+      ? this.proposeSample(sample, candidateInstruction, memoryRules, conversationId, userId)
+      : shouldStore
+        ? this.deps.workspace.createMemoryRule({
+            instruction: candidateInstruction,
+            rationale: parsed.memoryRationale.trim() || "قاعدة أسلوب اقترحها المكتب.",
+            createdBy: userId,
+            sourceConversationId: conversationId,
+          })
+        : undefined;
 
     const fresh = this.deps.workspace.getConversation(conversationId);
     return {
@@ -189,9 +235,33 @@ export class EditorialConversationService {
       conversation: fresh,
       note: next.messages.at(-1)?.content ?? parsed.note,
       memoryCandidate: memoryCandidate
-        ? { instruction: memoryCandidate.instruction, rationale: memoryCandidate.rationale }
+        ? { instruction: memoryCandidate.instruction, rationale: memoryCandidate.rationale, sample: memoryCandidate.sample }
         : undefined,
     };
+  }
+
+  /**
+   * A pasted newsroom post becomes a suggested rule that keeps the post: once a team member saves it («احفظ للفريق»),
+   * every social post and video script is written in its style. A sample the team already saved is not offered again.
+   */
+  private proposeSample(
+    sample: string,
+    proposed: string,
+    approved: EditorialMemoryRule[],
+    conversationId: string,
+    userId: string,
+  ): EditorialMemoryRule | undefined {
+    const same = (text?: string) => (text ?? "").replace(/\s+/g, " ").trim() === sample.replace(/\s+/g, " ").trim();
+    if (approved.some((rule) => same(rule.sample))) return undefined;
+    const instruction =
+      isReusableStyleRule(proposed) && !approved.some((rule) => rule.instruction === proposed) ? proposed : SAMPLE_RULE_FALLBACK;
+    return this.deps.workspace.createMemoryRule({
+      instruction,
+      rationale: SAMPLE_RULE_RATIONALE,
+      createdBy: userId,
+      sourceConversationId: conversationId,
+      sample,
+    });
   }
 
   private async reviseCarousel(

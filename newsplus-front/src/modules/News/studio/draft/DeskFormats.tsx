@@ -51,17 +51,31 @@ export function DeskFormat(props: FormatProps) {
   }
 }
 
-/** Main-social. */
+/**
+ * Main-social. A post in the house style shows عنوان النشر · الكوفر · النص · الوسوم and alternate covers (a tile
+ * swaps the cover at once); an older report keeps الخطاف and alternate hooks.
+ */
 function DeskSocial({ data, rev, typeset, busy, onRevise }: FormatProps) {
-  const { hook, body, tags, alts } = socialModel(data);
+  const { post, hook, cover, body, tags, alts } = socialModel(data);
   const dir = draftDir(data);
   return (
     <div className={cx(typeset && "typeset")} style={{ maxWidth: "640px", display: "flex", flexDirection: "column", gap: "4px" }}>
-      <DraftBlock label={DRAFT_COPY.hook} changedIn={changedIn(rev, "hook")} copy={{ key: "hook", text: hook, toast: DRAFT_COPY.copiedHook }}>
+      <DraftBlock
+        label={post ? DRAFT_COPY.videoTitle : DRAFT_COPY.hook}
+        changedIn={changedIn(rev, "hook")}
+        copy={{ key: "hook", text: hook, toast: post ? DRAFT_COPY.copiedVideoTitle : DRAFT_COPY.copiedHook }}
+      >
         <p className="t-display" style={{ fontSize: "22px" }} dir={dir}>
           {hook}
         </p>
       </DraftBlock>
+      {cover && (
+        <DraftBlock label={DRAFT_COPY.cover} changedIn={changedIn(rev, "cover")} copy={{ key: "cover", text: cover, toast: DRAFT_COPY.copiedCover }}>
+          <p className="t-head" style={{ fontSize: "17px" }} dir={dir}>
+            <Lines text={cover} />
+          </p>
+        </DraftBlock>
+      )}
       <DraftBlock label={DRAFT_COPY.body} changedIn={changedIn(rev, "body")} copy={{ key: "body", text: body, toast: DRAFT_COPY.copiedBody }}>
         <p className="t-body" style={{ color: "var(--ink)" }} dir={dir}>
           <Lines text={body} />
@@ -83,7 +97,7 @@ function DeskSocial({ data, rev, typeset, busy, onRevise }: FormatProps) {
         </DraftBlock>
       )}
       {alts.length > 0 && (
-        <DraftBlock label={DRAFT_COPY.altsDesk} changedIn={changedIn(rev, "alts")}>
+        <DraftBlock label={post ? DRAFT_COPY.altCoversDesk : DRAFT_COPY.altsDesk} changedIn={changedIn(rev, "alts")}>
           <div className="col" style={{ gap: "8px" }}>
             {alts.map((alt, index) => (
               <button
@@ -93,11 +107,11 @@ function DeskSocial({ data, rev, typeset, busy, onRevise }: FormatProps) {
                 style={{ boxShadow: "none", padding: "10px 14px" }}
                 aria-disabled={busy || undefined}
                 onClick={() => {
-                  if (!busy) onRevise(DRAFT_COPY.replaceHook(alt));
+                  if (!busy) onRevise(post ? DRAFT_COPY.replaceCover(alt) : DRAFT_COPY.replaceHook(alt));
                 }}
               >
                 <span className="grow" style={{ fontSize: "14.5px", fontWeight: 500 }} dir={textDir(alt)}>
-                  {alt}
+                  <Lines text={alt} />
                 </span>
                 <Icon name="swap" size="sm" style={{ color: "var(--ink-3)" }} />
               </button>

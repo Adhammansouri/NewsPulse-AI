@@ -208,11 +208,31 @@ export type NewsSummarizeData = {
   versionNumber?: number;
 };
 
-export type EditorialMemoryStatus = "pending" | "approved" | "rejected" | "disabled";
+/** A post's line is a few words; a paragraph of the reports written before 2026-12-16 is 45 or more. */
+const SOCIAL_POST_LINE_MAX_WORDS = 12;
+
+/**
+ * Whether a social draft's `summary` is a post in the house style (2026-12-16: short screen cards, `dek` = الكوفر)
+ * rather than an older report in paragraphs (whose `dek` was an editor-only storyline, never shown).
+ */
+export function isSocialPostText(summary: string): boolean {
+  const lines = summary
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.length > 0 && lines.every((line) => line.split(/\s+/).length <= SOCIAL_POST_LINE_MAX_WORDS);
+}
+
+export type EditorialMemoryStatus ="pending" | "approved" | "rejected" | "disabled";
 
 export type EditorialMemoryCandidate = {
   instruction: string;
   rationale: string;
+  /**
+   * The newsroom's own published post the rule was learned from (pasted into a revision note): the social post and
+   * the video script are written in its style while the rule is approved.
+   */
+  sample?: string;
 };
 
 export type EditorialMemoryRule = EditorialMemoryCandidate & {

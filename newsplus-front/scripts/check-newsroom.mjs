@@ -72,7 +72,7 @@ try {
     assert.ok(html.indexOf("<footer") > html.lastIndexOf("</article>"));
     assert.ok(footer.includes("الأرشيف"));
     assert.ok(footer.includes('اكتب المنشور<span class="kbd">Ctrl ↵</span>'));
-    assert.ok(footer.includes("تقرير بمحاور + وسوم · من مصدر واحد · بأسلوب فريقك"));
+    assert.ok(footer.includes("عنوان + كوفر + نص بسطور قصيرة · من مصدر واحد · بأسلوب فريقك"));
     assert.match(html, /class="tile" type="button" aria-pressed="true"><span class="tile__shape"[^]*?منشور سوشيال/);
     assert.equal(html.match(/class="tile[^"]*" type="button" aria-pressed="true"/g)?.length, 1, "one format tile is pressed");
     assert.doesNotMatch(html, /ذاكرة الفريق/, "the memory chip is hidden with no approved rule");
@@ -262,6 +262,7 @@ try {
     assert.equal(archive.ruleMeta(rule("r3", "approved", at(14)), who), "تُطبَّق منذ أسبوعين");
     assert.equal(archive.ruleMeta(rule("r4", "approved", at(31)), { ...who, mobile: true }), "تُطبّق منذ شهر");
     assert.equal(archive.ruleMeta(rule("r5", "disabled", at(40)), who), "موقوفة");
+    assert.equal(archive.ruleMeta({ ...rule("r6", "approved", at(14)), sample: "عنوان النشر:\n…" }, who), "تُطبَّق منذ أسبوعين · مع نص نموذجي");
     const split = archive.splitMemory([rule("old", "approved", at(9)), rule("p", "pending", at(0)), rule("x", "rejected", at(0)), rule("new", "disabled", at(1))]);
     assert.deepEqual(split.pending.map((r) => r.id), ["p"]);
     assert.deepEqual(split.rules.map((r) => r.id), ["new", "old"]);
@@ -301,7 +302,8 @@ try {
 
   // S06 draft: a desk (useEditorialDesk's shape) holding a social draft at its second version.
   const at = new Date().toISOString();
-  const copyV1 = { title: "المركزي يثبّت الفائدة", dek: "", summary: "النص الأول", bullets: ["#اقتصاد", "خطاف بديل"], sources: [{ name: "المصدر العربي", url: "https://example.com/a" }], language: "ar", format: "social", conversationId: "c1", versionId: "v1", versionNumber: 1 };
+  // A post in the house style (2026-12-16): عنوان النشر · الكوفر (dek) · النص in short cards · alternate covers.
+  const copyV1 = { title: "المركزي يثبّت الفائدة", dek: "الفائدة\nمكانك سر!", summary: "للمرة الثالثة\nعلى التوالي..\n\nالفائدة كما هي!", bullets: ["#اقتصاد", "ثالث تثبيت\nعلى التوالي!"], sources: [{ name: "المصدر العربي", url: "https://example.com/a" }], language: "ar", format: "social", conversationId: "c1", versionId: "v1", versionNumber: 1 };
   const copyV2 = { ...copyV1, title: "هل انتهى زمن خفض الفائدة؟", versionId: "v2", versionNumber: 2 };
   const message = (id, role, content, versionId) => ({ id, conversationId: "c1", role, content, versionId, createdAt: at, createdBy: "u1" });
   const draftDesk = (summary, extra = {}) => ({
@@ -350,9 +352,23 @@ try {
     assert.ok(html.includes('aria-label="تحويل الصيغة"'));
     assert.ok(html.includes('aria-label="إرسال"'));
     assert.ok(html.includes('aria-label="المحرّر"'));
-    for (const chip of ["اجعل الخطاف سؤالاً", "اختصر دون إضافات", "انسب الادعاءات لأصحابها"]) assert.ok(html.includes(chip), chip);
+    for (const chip of ["قوِّ الكوفر", "اختصر دون إضافات", "انسب الادعاءات لأصحابها"]) assert.ok(html.includes(chip), chip);
     assert.ok(html.includes("كتبه المحرّر من مصدر واحد وطبّق ٤ قواعد من ذاكرة الفريق · راجعه قبل النشر"));
-    assert.match(html, /class="block is-changed"><div class="block__label">الخطاف · عُدّل في ن٢/);
+    assert.match(html, /class="block is-changed"><div class="block__label">عنوان النشر · عُدّل في ن٢/);
+    assert.match(html, /class="block"><div class="block__label">الكوفر<button class="block__copy"/);
+    assert.ok(html.includes("الفائدة<br/>مكانك سر!"));
+    assert.ok(html.includes("للمرة الثالثة<br/>على التوالي..<br/><br/>الفائدة كما هي!"));
+    assert.ok(html.includes("كوفرات بديلة · اضغط لاستبدال"));
+    assert.ok(html.includes("ثالث تثبيت<br/>على التوالي!"));
+
+    // A report in paragraphs written before the house style keeps الخطاف and its alternate hooks, and shows no cover.
+    const paragraph = Array.from({ length: 40 }, () => "كلمة").join(" ");
+    const report = { ...copyV1, dek: "خيط القصة للمحرر", summary: `${paragraph}\n\nمحور\n${paragraph}`, bullets: ["#اقتصاد", "خطاف بديل"] };
+    const legacy = renderDraft(h(DeskDraft, { desk: draftDesk(report) }));
+    assert.match(legacy, /<div class="block__label">الخطاف<button class="block__copy"/);
+    assert.ok(legacy.includes("خطافات بديلة · اضغط لاستبدال"));
+    assert.ok(!legacy.includes("خيط القصة للمحرر"));
+    assert.ok(!legacy.includes("عنوان النشر"));
     assert.ok(html.includes("جهّزت المنشور وطبّقت ٤ قواعد من ذاكرة الفريق."));
     assert.ok(html.includes("حوّلت الخطاف لسؤال. النسخة ٢ محفوظة."));
     assert.doesNotMatch(html, /توليد social|مسودة أولى/);

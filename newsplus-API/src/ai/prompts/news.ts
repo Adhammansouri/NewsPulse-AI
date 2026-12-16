@@ -1,7 +1,7 @@
 import { EDITORIAL_VOICE } from "./editorial.js";
 import { CAROUSEL_FORMAT_SPEC } from "./carousel.js";
 import { SOCIAL_VIDEO_FORMAT_SPEC } from "./socialVideo.js";
-import { SOCIAL_REPORT_STANDARD_BAND, socialReportSpec, type SocialReportBand } from "./socialReport.js";
+import { SOCIAL_POST_STANDARD_BAND, socialPostSpec, type SocialPostBand } from "./socialPost.js";
 
 export const NEWS_STORY_FORMATS = ["desk", "bulletin", "facts", "context", "social", "video", "carousel"] as const;
 export type NewsStoryFormat = (typeof NEWS_STORY_FORMATS)[number];
@@ -27,15 +27,15 @@ const FORMAT_SPECS: Record<NewsStoryFormat, string> = {
 - dek: the immediate stake in one line, only if sourced.
 - summary: 80–120 words. Open with the news, then why it is news tonight, using only what the sources say (a decision, a first, a casualty figure, a diplomatic visit). If the sources do not explain significance, write the immediate consequence and stop. No "observers", no geopolitics lecture.
 - bullets: 3 sourced implications or remaining facts. Not predictions.`,
-  // The social report has its own fields and call (socialReport.ts); this is its standard-band spec.
-  social: socialReportSpec(SOCIAL_REPORT_STANDARD_BAND),
+  // The social post has its own fields and call (socialPost.ts); this is its standard-band spec.
+  social: socialPostSpec(SOCIAL_POST_STANDARD_BAND),
   video: SOCIAL_VIDEO_FORMAT_SPEC,
   carousel: CAROUSEL_FORMAT_SPEC,
 };
 
-/** `socialBand`: the social report's length band, from the evidence's size (`socialReportBand`). */
-export function storyFormatAssignment(format: NewsStoryFormat, language: "ar" | "en", socialBand?: SocialReportBand) {
-  const spec = format === "social" && socialBand ? socialReportSpec(socialBand) : FORMAT_SPECS[format];
+/** `socialBand`: the social post's length band, from the evidence's size (`socialPostBand`). */
+export function storyFormatAssignment(format: NewsStoryFormat, language: "ar" | "en", socialBand?: SocialPostBand) {
+  const spec = format === "social" && socialBand ? socialPostSpec(socialBand) : FORMAT_SPECS[format];
   return `Output language: ${language}.\n${spec}`;
 }
 

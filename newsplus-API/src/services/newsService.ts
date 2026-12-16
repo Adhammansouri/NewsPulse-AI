@@ -13,15 +13,15 @@ import { carouselPlanJsonSchema, carouselPlanOutputSchema, newsSummaryJsonSchema
 import { scrubDeskProse } from "../ai/sanitize.js";
 import { classifyEditorInput, cleanPastedArticle, countWords } from "../ai/editorInput.js";
 import {
-  SOCIAL_REPORT_INSTRUCTIONS,
+  SOCIAL_POST_INSTRUCTIONS,
   betterSocialDraft,
-  composeSocialReport,
-  socialReportBand,
-  socialReportJsonSchema,
-  socialReportOutputSchema,
-  socialReportShortfall,
+  composeSocialPost,
+  socialPostBand,
+  socialPostJsonSchema,
+  socialPostOutputSchema,
+  socialPostShortfall,
   usableSources,
-} from "../ai/prompts/socialReport.js";
+} from "../ai/prompts/socialPost.js";
 import type { OpenAIClient } from "../ai/openaiClient.js";
 import type { NewsAggregator } from "./newsAggregator.js";
 import type { EditorialWorkspaceStore, StoredEditorialCopy } from "./editorialWorkspaceStore.js";
@@ -73,7 +73,7 @@ export class NewsService {
     const language = body.language ?? "ar";
     const format = body.briefing ? "briefing" : (body.format ?? "desk");
     const built = await this.buildPrompt(body, language);
-    const memory = buildGenerationMemoryPrefix(this.deps.workspace.listMemoryRules("approved"));
+    const memory = buildGenerationMemoryPrefix(this.deps.workspace.listMemoryRules("approved"), format);
     const verbosity =
       format === "briefing" || format === "context" || format === "video" ? "medium" : "low";
 
@@ -84,7 +84,7 @@ export class NewsService {
     const input = `${memory}${editorConstraintsPrefix(body.constraints)}${built.input}`;
     const copy: StoredEditorialCopy =
       format === "social"
-        ? await this.writeSocialReport(input, built, userId)
+        ? await this.writeSocialPost(input, built, userId)
         : await this.deps.openai.completeJson({
             model: env.openaiModelSummarize,
             effort: "medium",
@@ -123,41 +123,40 @@ export class NewsService {
   }
 
   /**
-   * «منشور سوشيال»: a report in axes from the structured plan (socialReport.ts). A draft the slot editor would send
-   * back (thin, axes that are not paragraphs, talk about the source) goes back once with the desk's note; the better
-   * of the two is filed, and a failed retry never loses the first.
+   * «منشور سوشيال»: a post in the newsroom's house style from the structured plan (socialPost.ts). A draft the desk's
+   * social editor would send back (thin, article lines, a long cover, talk about the source) goes back once with the
+   * desk's note; the better of the two is filed, and a failed retry never loses the first.
    */
-  private async writeSocialReport(input: string, built: BuiltPrompt, userId: string): Promise<StoredEditorialCopy> {
-    const band = socialReportBand(built.evidenceWords ?? null);
+  private async writeSocialPost(input: string, built: BuiltPrompt, userId: string): Promise<StoredEditorialCopy> {
+    const band = socialPostBand(built.evidenceWords ?? null);
     const write = (note: string) =>
       this.deps.openai.completeJson({
         model: env.openaiModelSummarize,
-        // Medium, not high: judged on real articles, high cost twice the time (~60 s vs ~30 s) for fuller but not
-        // more accurate or more publishable reports; the remaining defects were rule-shaped, fixed in the spec.
+        // Medium, not high: on real articles high cost twice the time for copy that was not more publishable.
         effort: "medium",
-        timeoutMs: SOCIAL_REPORT_TIMEOUT_MS,
+        timeoutMs: SOCIAL_POST_TIMEOUT_MS,
         verbosity: "high",
-        instructions: SOCIAL_REPORT_INSTRUCTIONS,
+        instructions: SOCIAL_POST_INSTRUCTIONS,
         input: note ? `${input}\n\n${note}` : input,
-        schemaName: "social_report",
-        schema: socialReportJsonSchema(band),
-        parse: (value) => socialReportOutputSchema.parse(value),
+        schemaName: "social_post",
+        schema: socialPostJsonSchema(band),
+        parse: (value) => socialPostOutputSchema.parse(value),
         webSearch: built.webSearch,
         userId,
       });
 
-    let report = await write("");
-    const shortfall = socialReportShortfall(report, band);
+    let post = await write("");
+    const shortfall = socialPostShortfall(post, band);
     if (shortfall) {
       const retry = await write(shortfall).catch(() => null);
-      if (retry) report = betterSocialDraft(report, retry, band);
+      if (retry) post = betterSocialDraft(post, retry, band);
     }
 
-    const sources = usableSources(report.sources);
+    const sources = usableSources(post.sources);
     return {
-      ...composeSocialReport(report),
+      ...composeSocialPost(post),
       sources: sources.length > 0 ? sources : (built.knownSources ?? []),
-      language: report.language,
+      language: post.language,
       format: "social",
     };
   }
@@ -318,9 +317,9 @@ export class NewsService {
 
   private async buildPrompt(body: NewsSummarizeBody, language: "ar" | "en"): Promise<BuiltPrompt> {
     const format = body.format ?? "desk";
-    /** The format spec; the social report's length follows the evidence's size (`null`: web search decides). */
+    /** The format spec; the social post's length follows the evidence's size (`null`: web search decides). */
     const specFor = (evidenceWords: number | null) =>
-      storyFormatAssignment(format, language, socialReportBand(evidenceWords));
+      storyFormatAssignment(format, language, socialPostBand(evidenceWords));
 
     if (body.briefing) {
       const feed = await this.deps.aggregator.getFeed();
@@ -348,7 +347,7 @@ export class NewsService {
       const page = await fetchStoryPage(item.sources);
       const pageBlock = page ? `\n\nArticle text (${page.url}):\n${page.text}` : "";
       const sourcePacket = `Headline: ${item.title}\nExcerpt: ${item.excerpt}\nPublished: ${item.publishedAt}\nSources:\n${links}${pageBlock}`;
-      // A social report can't be written from a teaser: without the page, search the story instead.
+      // A social post can't be written from a teaser: without the page, search the story instead.
       const searchStory = !page && format === "social";
       const scope = searchStory
         ? "The server could not open the article. Use web_search on these links and on coverage of this same story, then file from what the outlets said."
@@ -428,8 +427,8 @@ type BuiltPrompt = {
   knownSources?: { name: string; url: string }[];
 };
 
-/** A full social report with high verbosity, plus web search on a topic, can pass the client's 90 s default. */
-const SOCIAL_REPORT_TIMEOUT_MS = 150_000;
+/** A full social post with high verbosity, plus web search on a topic, can pass the client's 90 s default. */
+const SOCIAL_POST_TIMEOUT_MS = 150_000;
 
 /** Google News links redirect in script, so the fetcher can't follow them. */
 const UNFETCHABLE_HOST = /(^|\.)news\.google\.com$/i;

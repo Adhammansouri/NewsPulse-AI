@@ -219,9 +219,18 @@ function calendarDays(from: Date, to: Date): number {
 /**
  * A rule's meta line: «موقوفة» when switched off; «أُضيفت اليوم · من تعديلات سارة» the day it was added (the name
  * only when it came from the signed-in editor's edits — the API sends the author's id); «تُطبَّق منذ أسبوعين» after
- * that (MobArchive spells it «تُطبّق»).
+ * that (MobArchive spells it «تُطبّق»). A rule learned from a pasted newsroom post adds «مع نص نموذجي»: the social
+ * post and the video script are written in that post's style while the rule is on.
  */
 export function ruleMeta(
+  rule: EditorialMemoryRule,
+  options: { now: Date; userId: string | null; userName: string; mobile: boolean },
+): string {
+  const meta = ruleAgeMeta(rule, options);
+  return rule.sample ? `${meta} · مع نص نموذجي` : meta;
+}
+
+function ruleAgeMeta(
   rule: EditorialMemoryRule,
   { now, userId, userName, mobile }: { now: Date; userId: string | null; userName: string; mobile: boolean },
 ): string {

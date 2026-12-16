@@ -28,18 +28,29 @@ export function MobFormat(props: FormatProps & { createdAt: string | null }) {
   }
 }
 
-/** MobDraft (social): the board offers one alternate hook. */
+/** MobDraft (social): the board offers one alternate (a cover for a post in the house style, a hook for a report). */
 function MobSocial({ data, rev, typeset, busy, onRevise }: FormatProps) {
-  const { hook, body, tags, alts } = socialModel(data);
+  const { post, hook, cover, body, tags, alts } = socialModel(data);
   const dir = draftDir(data);
   const alt = alts[0];
   return (
     <div className={cx("col", typeset && "typeset")} style={{ gap: "2px" }}>
-      <DraftBlock label={DRAFT_COPY.hook} changedIn={changedIn(rev, "hook")} copy={{ key: "hook", text: hook, toast: DRAFT_COPY.copiedHook }}>
+      <DraftBlock
+        label={post ? DRAFT_COPY.videoTitle : DRAFT_COPY.hook}
+        changedIn={changedIn(rev, "hook")}
+        copy={{ key: "hook", text: hook, toast: post ? DRAFT_COPY.copiedVideoTitle : DRAFT_COPY.copiedHook }}
+      >
         <p className="t-display" style={{ fontSize: "20px" }} dir={dir}>
           {hook}
         </p>
       </DraftBlock>
+      {cover && (
+        <DraftBlock label={DRAFT_COPY.cover} changedIn={changedIn(rev, "cover")} copy={{ key: "cover", text: cover, toast: DRAFT_COPY.copiedCover }}>
+          <p className="t-head" dir={dir}>
+            <Lines text={cover} />
+          </p>
+        </DraftBlock>
+      )}
       <DraftBlock label={DRAFT_COPY.body} changedIn={changedIn(rev, "body")} copy={{ key: "body", text: body, toast: DRAFT_COPY.copiedBody }}>
         <p className="t-body" style={{ color: "var(--ink)", fontSize: "15.5px" }} dir={dir}>
           <Lines text={body} />
@@ -61,18 +72,18 @@ function MobSocial({ data, rev, typeset, busy, onRevise }: FormatProps) {
         </DraftBlock>
       )}
       {alt && (
-        <DraftBlock label={DRAFT_COPY.altMob} changedIn={changedIn(rev, "alts")}>
+        <DraftBlock label={post ? DRAFT_COPY.altCoverMob : DRAFT_COPY.altMob} changedIn={changedIn(rev, "alts")}>
           <button
             className="tile tile--row"
             type="button"
             style={{ boxShadow: "none", padding: "10px 12px" }}
             aria-disabled={busy || undefined}
             onClick={() => {
-              if (!busy) onRevise(DRAFT_COPY.replaceHook(alt));
+              if (!busy) onRevise(post ? DRAFT_COPY.replaceCover(alt) : DRAFT_COPY.replaceHook(alt));
             }}
           >
             <span className="grow" style={{ fontSize: "14px" }} dir={textDir(alt)}>
-              {alt}
+              <Lines text={alt} />
             </span>
             <Icon name="swap" size="sm" style={{ color: "var(--ink-3)" }} />
           </button>

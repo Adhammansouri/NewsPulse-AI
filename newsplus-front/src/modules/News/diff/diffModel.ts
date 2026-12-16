@@ -40,10 +40,16 @@ export function draftFields(data: NewsSummarizeData): Field[] {
     case "social": {
       const social = socialModel(data);
       return [
-        { key: "hook", label: DRAFT_COPY.hook, kind: "head", text: social.hook },
+        { key: "hook", label: social.post ? DRAFT_COPY.videoTitle : DRAFT_COPY.hook, kind: "head", text: social.hook },
+        { key: "cover", label: DRAFT_COPY.cover, kind: "head", text: social.cover, optional: true },
         { key: "body", label: DRAFT_COPY.body, kind: "body", text: social.body },
         { key: "tags", label: DRAFT_COPY.tags, kind: "body", text: social.tags.join(" ") },
-        { key: "alts", label: plainLabel(DRAFT_COPY.altsDesk), kind: "body", text: social.alts.join("\n") },
+        {
+          key: "alts",
+          label: plainLabel(social.post ? DRAFT_COPY.altCoversDesk : DRAFT_COPY.altsDesk),
+          kind: "body",
+          text: social.alts.join("\n"),
+        },
       ];
     }
     case "video": {

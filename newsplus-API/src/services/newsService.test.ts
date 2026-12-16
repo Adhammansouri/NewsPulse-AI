@@ -56,16 +56,21 @@ const pastedArticle = [
   Array.from({ length: 30 }, (_, index) => `قال المتحدث في البيان رقم ${index + 1} إن الهجوم وقع صباح الأحد في الرياض.`).join(" "),
 ].join("\n");
 
+/** A beat of `cards` two-line cards («كلمة كلمة» / «كلمة كلمة»): 4 words a card. */
+const beat = (cards: number, focus = "محور") => ({
+  focus,
+  cards: Array.from({ length: cards }, () => ["كلمة كلمة", "كلمة كلمة"]),
+});
+
 function socialReply(overrides: Record<string, unknown> = {}) {
-  const words = (count: number) => Array.from({ length: count }, () => "كلمة").join(" ");
   return {
-    thread: "خيط القصة",
-    hook: "الحوثيون يتبنون قصف برج الفيصلية",
-    lead: words(50),
-    axes: Array.from({ length: 4 }, (_, index) => ({ heading: `محور ${index + 1}`, body: words(70) })),
-    closing: words(20),
+    angle: "من يقف خلف الهجوم على البرج؟",
+    title: "الحوثيون يتبنون قصف برج الفيصلية.. فماذا حدث في الرياض؟",
+    cover: ["برج الفيصلية", "تحت النار!"],
+    scene: "مشاهد برج الفيصلية في الرياض",
+    beats: [{ focus: "الخطاف", cards: [["في قلب الرياض", "هذه المرة.."], ["برج الفيصلية!"]] }, beat(8), beat(8), beat(8), beat(8)],
+    altCovers: [["مسيّرة", "فوق الرياض"], ["البرج", "والبيان"]],
     hashtags: ["#الرياض", "#الحوثيون", "#برج_الفيصلية"],
-    altHooks: ["مسيّرة تضرب برج الفيصلية", "الرياض: أضرار طفيفة في البرج"],
     sources: [],
     language: "ar",
     ...overrides,
@@ -89,19 +94,44 @@ async function socialRun(input: string, replies: Array<Record<string, unknown> |
   } finally { workspace.close(); }
 }
 
-test("a pasted article is the evidence itself: no web search, filed as a report in axes", async () => {
+test("a pasted article is the evidence itself: no web search, filed as a post in screen cards", async () => {
   const { copy, calls, packet } = await socialRun(pastedArticle, [socialReply()]);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].schemaName, "social_report");
+  assert.equal(calls[0].schemaName, "social_post");
   assert.equal(calls[0].webSearch, false);
   assert.match(calls[0].input, /the editor pasted this article/);
+  assert.match(calls[0].input, /SOCIAL POST in the newsroom's house style/);
   assert.doesNotMatch(calls[0].input, /Topic:/);
   assert.match(packet, /^Article text pasted by the editor:/);
   assert.equal(copy.format, "social");
-  assert.equal(copy.title, "الحوثيون يتبنون قصف برج الفيصلية");
-  assert.equal(copy.summary.split("\n\n").length, 6);
-  assert.match(copy.summary, /\n\nمحور 1\n/);
-  assert.deepEqual(copy.bullets.slice(0, 3), ["#الرياض", "#الحوثيون", "#برج_الفيصلية"]);
+  assert.equal(copy.title, "الحوثيون يتبنون قصف برج الفيصلية.. فماذا حدث في الرياض؟");
+  assert.equal(copy.dek, "برج الفيصلية\nتحت النار!");
+  assert.ok(copy.summary.startsWith("((مشاهد برج الفيصلية في الرياض))\n\nفي قلب الرياض\nهذه المرة..\n\nبرج الفيصلية!\n\n"));
+  assert.equal(copy.summary.split("\n\n").length, 1 + 2 + 32);
+  assert.deepEqual(copy.bullets, ["#الرياض", "#الحوثيون", "#برج_الفيصلية", "مسيّرة\nفوق الرياض", "البرج\nوالبيان"]);
+});
+
+test("the team's saved samples reach the social post, never the desk copy", async () => {
+  const run = async (format: "social" | "desk") => {
+    const inputs: string[] = [];
+    const openai = { async completeJson(options: Parameters<OpenAIClient["completeJson"]>[0]) {
+      inputs.push(options.input);
+      return options.parse(format === "social" ? socialReply() : { title: "عنوان", dek: "", summary: "نص", bullets: [], sources: [], language: "ar" });
+    } } as unknown as OpenAIClient;
+    const workspace = new EditorialWorkspaceStore(":memory:");
+    workspace.createMemoryRule({ instruction: "اكتب السوشيال بسطور قصيرة وأسئلة تفتح المحاور.", rationale: "-", status: "approved", createdBy: "editor-1", sample: "عنوان النشر:\nسطر من نموذج الفريق" });
+    try {
+      await new NewsService({ aggregator: {} as NewsAggregator, openai, workspace }).summarize({ input: pastedArticle, format, language: "ar" }, "editor-1");
+    } finally { workspace.close(); }
+    return inputs[0];
+  };
+  const social = await run("social");
+  assert.match(social, /style samples saved by the team/);
+  assert.match(social, /<<<STYLE 1\nعنوان النشر:\nسطر من نموذج الفريق\nSTYLE>>>/);
+  assert.match(social, /اكتب السوشيال بسطور قصيرة/);
+  const desk = await run("desk");
+  assert.doesNotMatch(desk, /STYLE 1/);
+  assert.match(desk, /اكتب السوشيال بسطور قصيرة/);
 });
 
 test("a short idea is still a topic the model searches for", async () => {
@@ -110,17 +140,26 @@ test("a short idea is still a topic the model searches for", async () => {
   assert.equal(packet, "Topic: قمة المناخ في البرازيل");
 });
 
-test("a thin draft goes back once with the desk's note, and the fuller report is filed", async () => {
-  const thin = socialReply({ axes: [{ heading: "محور", body: "قصير" }, { heading: "محور", body: "قصير" }, { heading: "محور", body: "قصير" }], lead: "قصير", closing: "" });
+test("a thin draft goes back once with the desk's note, and the fuller post is filed", async () => {
+  const thin = socialReply({ beats: [beat(1, "قصير"), beat(1), beat(1)] });
   const { copy, calls } = await socialRun(pastedArticle, [thin, socialReply()]);
   assert.equal(calls.length, 2);
   assert.match(calls[1].input, /# Desk note/);
-  assert.ok(copy.summary.split(/\s+/).length > 200);
+  assert.ok(copy.summary.split(/\s+/).length > 120);
+});
+
+test("an article cut into lines goes back once as article lines", async () => {
+  const article = socialReply({
+    beats: [{ focus: "خبر", cards: Array.from({ length: 30 }, () => ["قال المتحدث باسم الجماعة في بيان صباح الأحد إن الهجوم استهدف البرج"]) }],
+  });
+  const { calls } = await socialRun(pastedArticle, [article, socialReply()]);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].input, /reads like an article/);
 });
 
 test("a failed retry keeps the first draft instead of failing the request", async () => {
-  const thin = socialReply({ axes: [{ heading: "محور", body: "قصير" }, { heading: "محور", body: "قصير" }, { heading: "محور", body: "قصير" }] });
+  const thin = socialReply({ beats: [beat(1, "قصير"), { focus: "", cards: [["قصير جداً"]] }, beat(1)] });
   const { copy, calls } = await socialRun(pastedArticle, [thin, new Error("upstream")]);
   assert.equal(calls.length, 2);
-  assert.match(copy.summary, /قصير/);
+  assert.match(copy.summary, /قصير جداً/);
 });

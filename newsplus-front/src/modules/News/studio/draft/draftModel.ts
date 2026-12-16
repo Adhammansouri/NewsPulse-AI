@@ -1,12 +1,14 @@
 // The draft's blocks, read from the existing `NewsSummarizeData` fields only (S06 §4) — no API change:
-// - social: title = الخطاف, summary = النص, bullets = hashtags (الوسوم) then alternate hooks (newsplus-API social spec);
+// - social (the house style, 2026-12-16): title = عنوان النشر, dek = الكوفر, summary = النص (short cards), bullets =
+//   hashtags (الوسوم) then alternate covers; a draft from before it (a report in paragraphs) has title = الخطاف, an
+//   editor-only dek and alternate hooks (newsplus-API socialPost.ts);
 // - video: title = عنوان النشر, dek = الكوفر, summary = النص whose first beat is the hook (the spec's first 3–5
 //   seconds, before the first «<<<<<<» line or blank line), bullets = لقطات / CG;
 // - desk / bulletin / facts / context: title, dek (المقدمة), summary (النص), bullets (the points);
 // - briefing: title + one line per story (bullets; the numbered summary paragraphs when there are none);
 // - carousel: summary = الكابشن, bullets = hashtags, `carousel.slides`.
 // `blockTexts` lists every block's text so two versions can be compared (`is-changed`).
-import type { EditorialConversationDetail, NewsSummarizeData, NewsSummaryFormat } from "@newsplus/shared";
+import { isSocialPostText, type EditorialConversationDetail, type NewsSummarizeData, type NewsSummaryFormat } from "@newsplus/shared";
 import { hasArabic, splitSocialBullets } from "../../newsFormat";
 
 export type TextDir = "rtl" | "ltr";
@@ -20,11 +22,16 @@ export function draftDir(data: NewsSummarizeData): TextDir {
   return data.language === "en" ? "ltr" : "rtl";
 }
 
-export type SocialModel = { hook: string; body: string; tags: string[]; alts: string[] };
+/**
+ * `hook`: the post's first line (عنوان النشر; الخطاف in an older report). `post`: written in the house style, so
+ * `cover` is الكوفر and `alts` are alternate covers; an older report has no cover and its `alts` are hooks.
+ */
+export type SocialModel = { post: boolean; hook: string; cover: string; body: string; tags: string[]; alts: string[] };
 
 export function socialModel(data: NewsSummarizeData): SocialModel {
   const { tags, alts } = splitSocialBullets(data.bullets);
-  return { hook: data.title, body: data.summary, tags, alts };
+  const post = isSocialPostText(data.summary);
+  return { post, hook: data.title, cover: post ? data.dek.trim() : "", body: data.summary, tags, alts };
 }
 
 const BEAT_LINE = /^\s*<{3,}\s*$/;
@@ -104,7 +111,7 @@ export function blockTexts(data: NewsSummarizeData): Partial<Record<BlockKey, st
   switch (data.format) {
     case "social": {
       const social = socialModel(data);
-      return { hook: social.hook, body: social.body, tags: social.tags.join(" "), alts: social.alts.join("\n") };
+      return { hook: social.hook, cover: social.cover, body: social.body, tags: social.tags.join(" "), alts: social.alts.join("\n") };
     }
     case "video": {
       const video = videoModel(data);
