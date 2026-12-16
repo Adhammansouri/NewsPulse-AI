@@ -113,7 +113,7 @@ export type SocialPostBand = {
 };
 
 /** Search mode (topic, unreachable URL): the outlets found decide the material, so the standard band applies. */
-export const SOCIAL_POST_STANDARD_BAND: SocialPostBand = { min: 120, max: 190, beats: { min: 4, max: 6 } };
+export const SOCIAL_POST_STANDARD_BAND: SocialPostBand = { min: 120, max: 180, beats: { min: 4, max: 6 } };
 
 /**
  * The text's band from the evidence's size: a long article gets more beats, a short one is never padded.
@@ -121,15 +121,17 @@ export const SOCIAL_POST_STANDARD_BAND: SocialPostBand = { min: 120, max: 190, b
  */
 export function socialPostBand(evidenceWords: number | null): SocialPostBand {
   if (evidenceWords === null) return SOCIAL_POST_STANDARD_BAND;
+  // Her post (a long summit story) is 145 words: on 2026-12-16 the live run filed ~215 for 1,200-word sources,
+  // with side stories stacked in. A long source gets a fuller post, never a much longer one.
   const band =
     evidenceWords >= 900
-      ? { min: 150, max: 230, beats: { min: 5, max: 7 } }
+      ? { min: 140, max: 200, beats: { min: 5, max: 6 } }
       : evidenceWords >= 600
-        ? { min: 130, max: 200, beats: { min: 5, max: 6 } }
+        ? { min: 120, max: 180, beats: { min: 4, max: 6 } }
         : evidenceWords >= 350
-          ? { min: 100, max: 160, beats: { min: 4, max: 5 } }
+          ? { min: 100, max: 150, beats: { min: 4, max: 5 } }
           : evidenceWords >= 180
-            ? { min: 70, max: 120, beats: { min: 3, max: 4 } }
+            ? { min: 70, max: 115, beats: { min: 3, max: 4 } }
             : { min: 45, max: 85, beats: { min: 3, max: 3 } };
   // The post always tells the story in fewer words than its source.
   const max = Math.min(band.max, Math.max(45, Math.round(evidenceWords * 0.7)));
@@ -146,7 +148,8 @@ export function socialPostSpec(band: SocialPostBand) {
   return `File as a SOCIAL POST in the newsroom's house style (منشور سوشيال بأسلوب الغرفة). This is the newsroom's main social product: a post that tells the whole story on screen, card by card, the way this desk publishes on Facebook, Instagram, TikTok and X. It is not an article, not a report in paragraphs, not a teaser and not notes.
 
 # Plan before you write
-List the source's material facts (names, numbers, places, dates, quotes, positions, background, next step). Group them into axes (محاور): each axis is one question the viewer has, answered with the source's facts. Order the axes the way the story is best told, not the order of the source. Every material fact lands in exactly one beat; a repeated fact is dropped.
+Follow the story the headline tells. A round-up, a summit wrap or a live page also carries other stories: leave them out, or give the single most important one a short beat of its own. Never stack unrelated items in one beat («أما خارج أوكرانيا؟» followed by oil, AI and a trade pact is a list, not a beat).
+List that story's material facts (names, numbers, places, dates, quotes, positions, background, next step). Group them into axes (محاور): each axis is one question the viewer has, answered with the source's facts. Order the axes the way the story is best told, not the order of the source. Every material fact of the story lands in exactly one beat; a repeated fact is dropped; a detail that serves no axis is cut.
 
 # Fields (fill them in this order)
 - angle: one sentence, at most 20 words: the tension or question that drives this post (why it is worth a scroll). Editor-only, never shown.
@@ -166,7 +169,7 @@ List the source's material facts (names, numbers, places, dates, quotes, positio
 3. The closing beat (1–3 cards): the stake as an open question about this story («فهل ينجح…؟»), or the next announced step and its date. Never a moral, a recap, a call to action or «شاركونا».
 
 # Card craft
-- One idea per card. A sentence may run over two or three cards: end the card with «..» and open the next with «و…»، «فيما…»، «وسط…»، «بعد…».
+- One idea per card. A sentence may run over two or three cards: end the card with «..» and open the next with «و…»، «فيما…»، «وسط…»، «بعد…». A card is never a stray tail of the previous one («حتى الآن؟»); a short card is a turn («لكن المفارقة؟») or a punch («زيلينسكي خارجها»).
 - Break a card's two lines at a spoken pause, the way subtitles break: «في ملعب ترامب» / «للغولف هذه المرة..»، «ترامب دعا قادة» / «أكثر من 12 دولة غير عضو».
 - Cards open with connectors that carry the plot: «لكن»، «بل»، «أما»، «فيما»، «وسط»، «حتى»، «بعد»، «فهل»، «فماذا». Never «وفي سياق متصل»، «وفي هذا الإطار»، «من جهة أخرى».
 - Concrete and visual: names, numbers, places, objects. A number gets its scale when the source gives one («85% من الاقتصاد العالمي»). Keep digits as the source writes them.
@@ -177,6 +180,7 @@ List the source's material facts (names, numbers, places, dates, quotes, positio
 # Facts (they bind every card, the title and the covers)
 - Use only the evidence. Add no cause, characterisation, date or number it does not give. Do not strengthen a verb («تحذّر» for «دعا»).
 - A claim stays with whoever made it («بحسب…»، «يقول…»، «تقول الوزارة»): a party's claim is never the narrator's fact, and a disagreement stays a disagreement. Never move a figure or a statement to another speaker.
+- The viewer must know who is speaking. At a person's first mention, give what the source says makes them newsworthy, on that card or the one before: «حاكم مصرف لبنان كريم سعيد»، «الممثل التجاري الأمريكي جيميسون غرير»، «النائب عن حزب الله حسن فضل الله». A name whose role the source does not give is replaced by what the source does say («محللة في مركز…») or left out. Never a bare surname («غرير يتوقع»).
 - Analysis, verdicts and predictions in the source are its writer's: name the outlet («بحسب الإندبندنت») or drop them.
 - Never refer to the document («النص»، «المقال»، «الخبر»، «المصدر»), and never say what it does not include.
 - From another language: translate by meaning, never word for word. Spell names as BBC News عربي and الجزيرة spell them.
@@ -225,7 +229,7 @@ Silent check before you emit, as the desk's social editor reading the post aloud
 - Does every card hold one breath, every line at most ${LINE_MAX_WORDS} words? Would it read on a phone screen over footage?
 - Does the hook beat land on the news by the third card and end on the post's question?
 - Does each axis beat open with a turn, and does every question get its answer?
-- Is every material fact of the source in the post, once, with its own speaker? Did anything slip in that the source does not say?
+- Does the post stay on the headline's story? Is every material fact of it in the post, once, with its own speaker, and is every person named with their role? Did anything slip in that the source does not say?
 - Does the text deliver the cover's promise? Is the title at most ${TITLE_MAX_CHARS} characters?
 - Is the text inside the word band?
 Fix, then emit the JSON only.`;
