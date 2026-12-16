@@ -75,9 +75,17 @@ test("the client's own post is the gold: short lines, cards, and it reads as a p
   const spec = socialPostSpec(SOCIAL_POST_STANDARD_BAND);
   assert.ok(spec.includes(HOUSE_POST.text));
   assert.match(spec, /هادا اسلوبنا/);
-  assert.match(spec, /120–190 words/);
+  assert.match(spec, /120–180 words/);
   assert.match(spec, /4–6 beats/);
   assert.match(spec, /An article cut into lines/);
+});
+
+test("the spec keeps the post on the headline's story and names every person with their role (live run, 2026-12-16)", () => {
+  const spec = socialPostSpec(socialPostBand(1_200));
+  assert.match(spec, /Follow the story the headline tells/);
+  assert.match(spec, /Never a bare surname/);
+  assert.match(spec, /حاكم مصرف لبنان كريم سعيد/);
+  assert.ok(socialPostBand(1_200).max <= 200);
 });
 
 test("a report in paragraphs (the drafts before the house style) is not a post", () => {
@@ -144,7 +152,7 @@ test("a thin post, a long cover and a long title are sent back", () => {
     band,
   );
   assert.equal(problems.length, 3);
-  assert.match(problems.join(" "), /band is 150–230/);
+  assert.match(problems.join(" "), /band is 140–200/);
   assert.match(problems.join(" "), /cover has/);
   assert.match(problems.join(" "), /title has/);
 });
